@@ -1,472 +1,856 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>전국 5살 아이 나들이·공연·축제·신상 가이드</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="./assets/styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>우리 가족 달력</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --sunday: #ef4444;
+      --saturday: #2563eb;
+      --today-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 40px;
+    }
+    header {
+      background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .month-nav { display: flex; align-items: center; gap: 8px; }
+    .month-nav button {
+      background: #f3f4f6; border: none; border-radius: 8px; padding: 6px 10px;
+      font-size: 15px; font-weight: bold; cursor: pointer; color: var(--text);
+    }
+    .month-title { font-size: 17px; font-weight: 800; min-width: 105px; text-align: center; }
+    .header-actions { display: flex; gap: 5px; }
+    .btn-sm {
+      background: #f3f4f6; border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 9px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text);
+    }
+    .btn-primary { background: var(--primary); color: #fff; border: none; }
+    .member-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none;
+    }
+    .member-bar::-webkit-scrollbar { display: none; }
+    .member-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600; background: #f3f4f6;
+      border: 1.5px solid transparent; white-space: nowrap; cursor: pointer;
+    }
+    .member-chip.active { border-color: var(--text); background: #fff; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .calendar-wrap { max-width: 900px; margin: 12px auto; padding: 0 8px; }
+    .weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+      font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px;
+    }
+    .weekdays div:first-child { color: var(--sunday); }
+    .weekdays div:last-child { color: var(--saturday); }
+
+    .days-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+    }
+    .day-cell {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      min-height: 86px; padding: 4px; cursor: pointer; display: flex; flex-direction: column;
+      gap: 2px; overflow: hidden; transition: transform 0.12s, border-color 0.15s;
+    }
+    .day-cell:active { transform: scale(0.97); }
+    .day-cell.other-month { opacity: 0.4; background: #fafafa; }
+    .day-cell.today { background: var(--today-bg); border-color: var(--primary); }
+    .day-cell.selected { border: 2px solid var(--primary); }
+    .day-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 2px; }
+    .day-num { font-size: 12px; font-weight: 700; line-height: 1.2; }
+    .day-num.sun, .day-num.holiday { color: var(--sunday); }
+    .day-num.sat { color: var(--saturday); }
+    .holiday-name {
+      font-size: 9px; color: var(--sunday); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right;
+    }
+    .event-pill {
+      font-size: 10px; padding: 2px 4px; border-radius: 4px; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600;
+      display: flex; align-items: center; gap: 2px;
+    }
+
+    .selected-panel {
+      max-width: 900px; margin: 14px auto 0; padding: 0 8px;
+    }
+    .panel-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+    }
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    .panel-date { font-size: 15px; font-weight: 800; }
+    .event-list { display: flex; flex-direction: column; gap: 8px; }
+    .event-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 6px; cursor: pointer; background: #fafafa;
+    }
+    .event-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .event-title-wrap { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+    .event-badge {
+      font-size: 11px; color: #fff; padding: 2px 7px; border-radius: 999px; font-weight: 600;
+    }
+    .event-meta { font-size: 12px; color: var(--muted); }
+    .event-thumb {
+      max-width: 140px; max-height: 110px; border-radius: 8px; object-fit: cover;
+      border: 1px solid var(--border); margin-top: 2px;
+    }
+    .empty-msg { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48); z-index: 40;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    #eventModal { z-index: 60; }
+    #memberModal, #optionModal { z-index: 50; }
+    .modal {
+      background: var(--card); border-radius: 18px; width: 100%; max-width: 440px;
+      max-height: 88vh; overflow-y: auto; padding: 18px; box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+      animation: popIn 0.16s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal h3 { margin: 0 0 14px; font-size: 17px; }
+
+    /* 날짜 확대 모달 전용 */
+    .zoom-modal { max-width: 480px; padding: 20px; }
+    .zoom-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 14px;
+    }
+    .zoom-date-nav { display: flex; align-items: center; gap: 8px; }
+    .zoom-date-nav button {
+      background: #f3f4f6; border: none; border-radius: 8px; width: 32px; height: 32px;
+      font-size: 14px; font-weight: bold; cursor: pointer;
+    }
+    .zoom-date-title { font-size: 19px; font-weight: 800; }
+    .zoom-holiday-badge {
+      display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700;
+      color: var(--sunday); background: #fee2e2; padding: 2px 8px; border-radius: 999px;
+    }
+    .zoom-event-item {
+      border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      background: #f9fafb; display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+    }
+    .zoom-event-item .event-title-wrap { font-size: 16px; }
+    .zoom-event-item .event-meta { font-size: 14px; }
+    .zoom-event-item .event-thumb { max-width: 100%; max-height: 200px; }
+
+    /* 옵션 토글 스위치 */
+    .option-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 12px 10px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px;
+    }
+    .option-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background-color: #d1d5db;
+      transition: .2s; border-radius: 26px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+      background-color: white; transition: .2s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; font-family: inherit; background: #fff;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .preview-wrap { position: relative; display: inline-block; margin-top: 8px; }
+    .preview-wrap img { max-width: 100%; max-height: 180px; border-radius: 8px; border: 1px solid var(--border); }
+    .remove-img-btn {
+      position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.7); color: #fff;
+      border: none; border-radius: 999px; width: 24px; height: 24px; cursor: pointer; font-size: 12px;
+    }
+    .modal-footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
+    .btn {
+      padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 700;
+      cursor: pointer; border: none;
+    }
+    .btn-cancel { background: #f3f4f6; color: var(--text); }
+    .btn-danger { background: #fee2e2; color: #dc2626; }
+    .btn-save { background: var(--primary); color: #fff; flex: 1; }
+
+    .member-manage-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .member-manage-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    }
+    .img-viewer {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .img-viewer.open { display: flex; }
+    .img-viewer img { max-width: 100%; max-height: 92vh; border-radius: 8px; }
+
+    .status-bar {
+      text-align: center; font-size: 12px; color: var(--muted); margin-top: 16px;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Sticky Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-extrabold text-lg shrink-0 shadow-sm">5</span>
-        <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">전국 아이 나들이·공연 가이드</h1>
-          <p class="text-[11px] text-slate-500 hidden sm:block">전국 105곳 · 5살 최신 영화·공연·나들이·축제 · 상세 필터 & 길찾기</p>
-        </div>
-      </div>
+<body>
 
-      <nav class="flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar">
-        <button type="button" data-tab="explore" class="tab-btn active py-5 px-2 text-xs sm:text-sm text-slate-600 whitespace-nowrap">전국 탐색</button>
-        <button type="button" data-tab="analytics" class="tab-btn py-5 px-2 text-xs sm:text-sm text-slate-600 whitespace-nowrap">가성비 분석</button>
-        <button type="button" data-tab="wishlist" class="tab-btn py-5 px-2 text-xs sm:text-sm text-slate-600 whitespace-nowrap flex items-center gap-1">
-          <span>찜·방문</span>
-          <span id="nav-fav-count" class="px-1.5 py-0.2 bg-rose-100 text-rose-600 rounded-full text-[11px] font-bold">0</span>
-        </button>
-        <button type="button" data-tab="update" class="tab-btn py-5 px-2 text-xs sm:text-sm text-slate-600 whitespace-nowrap">일일 업데이트</button>
-      </nav>
+<header>
+  <div class="header-top">
+    <div class="month-nav">
+      <button id="prevMonthBtn">◀</button>
+      <div class="month-title" id="monthTitle"></div>
+      <button id="nextMonthBtn">▶</button>
     </div>
-  </header>
-
-  <!-- Hero Section -->
-  <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-3">
-    <div class="relative rounded-3xl overflow-hidden shadow-md border border-slate-200 min-h-[200px] sm:min-h-[230px] flex items-end">
-      <img src="./assets/hero-banner.jpg" alt="가족과 5살 아이가 겨울 빛축제와 어린이 공연장을 즐기는 일러스트" class="absolute inset-0 w-full h-full object-cover max-w-full">
-      <div class="hero-overlay absolute inset-0"></div>
-      <div class="relative z-10 w-full p-5 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4 text-white">
-        <div class="max-w-2xl">
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-xs font-semibold mb-2.5 border border-white/25">
-            <span>📅 일일 업데이트 기준일:</span>
-            <span id="last-updated-badge" class="font-bold text-amber-300">2026-12-05</span>
-          </div>
-          <h2 class="text-xl sm:text-3xl font-extrabold leading-tight tracking-tight">우리 5살 아이, 오늘은 어디로 떠날까요?</h2>
-          <p class="text-xs sm:text-sm text-slate-100/90 mt-1.5">5살 최신 극장 영화 8편과 전국 나들이·체험관, KOPIS 실시간 어린이 공연, 겨울 빛축제, 신상 오픈까지 디테일한 관람 팁·길찾기와 함께 골라보세요.</p>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-          <div class="bg-white/15 backdrop-blur border border-white/20 rounded-2xl px-3 py-2.5 text-center">
-            <div class="text-[11px] text-slate-200">전국 등록</div>
-            <div id="stat-total" class="text-base sm:text-lg font-extrabold text-white">105곳</div>
-          </div>
-          <div class="bg-white/15 backdrop-blur border border-white/20 rounded-2xl px-3 py-2.5 text-center">
-            <div class="text-[11px] text-slate-200">5살 추천</div>
-            <div id="stat-age5" class="text-base sm:text-lg font-extrabold text-amber-300">103곳</div>
-          </div>
-          <div class="bg-white/15 backdrop-blur border border-white/20 rounded-2xl px-3 py-2.5 text-center">
-            <div class="text-[11px] text-slate-200">무료·1만원↓</div>
-            <div id="stat-cheap" class="text-base sm:text-lg font-extrabold text-emerald-300">56곳</div>
-          </div>
-        </div>
-      </div>
+    <div class="header-actions">
+      <button class="btn-sm" id="todayBtn">오늘</button>
+      <button class="btn-sm" id="manageMembersBtn">👨‍👩‍👧 가족</button>
+      <button class="btn-sm" id="openOptionBtn">⚙️ 옵션</button>
     </div>
-  </section>
-
-  <!-- Main Content -->
-  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 flex-1">
-    <!-- TAB 1: EXPLORE -->
-    <section data-tab-panel="explore">
-      <!-- Region Quick Pills with Live Counts -->
-      <div id="region-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5"></div>
-
-      <!-- Quick Theme Presets -->
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
-        <button type="button" data-preset="all" class="preset-chip active shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">전체 보기</button>
-        <button type="button" data-preset="age5" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🌟 우리 5살 맞춤</button>
-        <button type="button" data-preset="movie" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🎬 5살 최신 영화</button>
-        <button type="button" data-preset="cheap" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">💸 무료·1만원 이하</button>
-        <button type="button" data-preset="show" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🎭 공연·연극·뮤지컬</button>
-        <button type="button" data-preset="festival" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🎄 겨울 축제·빛축제</button>
-        <button type="button" data-preset="new" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">✨ 2025~2026 신상</button>
-        <button type="button" data-preset="freepark" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🚗 무료 주차</button>
-        <button type="button" data-preset="indoor" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">🏠 실내·우천 OK</button>
-        <button type="button" data-preset="nores" class="preset-chip shrink-0 px-3.5 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700">⚡ 예약 없이 바로</button>
-      </div>
-
-      <!-- Detailed Multi-Facet Filter Panel -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-          <div class="sm:col-span-2">
-            <label for="filter-search" class="block text-[11px] font-bold text-slate-500 mb-1">키워드 검색</label>
-            <div class="relative">
-              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="filter-search" type="text" placeholder="지역명, 구/시, 공연명, 과학관, 무료주차, 버블쇼 등 검색..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-400">
-            </div>
-          </div>
-
-          <div>
-            <label for="filter-region" class="block text-[11px] font-bold text-slate-500 mb-1">전국 권역</label>
-            <select id="filter-region" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">전국 전체</option>
-              <option value="서울">서울</option>
-              <option value="경기">경기</option>
-              <option value="인천">인천</option>
-              <option value="강원">강원</option>
-              <option value="충청·세종·대전">충청·세종·대전</option>
-              <option value="경상·부산·대구">경상·부산·대구</option>
-              <option value="전라·광주">전라·광주</option>
-              <option value="제주">제주</option>
-              <option value="전국(극장)">전국(극장·영화)</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-subregion" class="block text-[11px] font-bold text-slate-500 mb-1">세부 지역 (시/군/구)</label>
-            <select id="filter-subregion" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">세부 지역 전체</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-3">
-          <div>
-            <label for="filter-category" class="block text-[11px] font-bold text-slate-500 mb-1">카테고리</label>
-            <select id="filter-category" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">전체 카테고리</option>
-              <option value="나들이·체험관">나들이·체험관</option>
-              <option value="공연·연극·뮤지컬">공연·연극·뮤지컬</option>
-              <option value="축제·이벤트">축제·이벤트</option>
-              <option value="신상 오픈">신상 오픈</option>
-              <option value="영화·애니메이션">영화·애니메이션</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-price" class="block text-[11px] font-bold text-slate-500 mb-1">가격대</label>
-            <select id="filter-price" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">모든 가격대</option>
-              <option value="무료">무료 (0원)</option>
-              <option value="1만원 이하">1만원 이하</option>
-              <option value="1~3만원">1~3만원</option>
-              <option value="3~5만원">3~5만원</option>
-              <option value="5만원 이상">5만원 이상</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-age" class="block text-[11px] font-bold text-slate-500 mb-1">권장 연령</label>
-            <select id="filter-age" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">모든 연령</option>
-              <option value="영아 (0~2세)">영아 (0~2세)</option>
-              <option value="유아 (3~5세)">유아 (3~5세 · 5살)</option>
-              <option value="어린이 (6~9세)">어린이 (6~9세)</option>
-              <option value="초등 이상 (10세+)">초등 이상 (10세+)</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-parking" class="block text-[11px] font-bold text-slate-500 mb-1">주차 여부</label>
-            <select id="filter-parking" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">주차 전체</option>
-              <option value="무료 주차">무료 주차</option>
-              <option value="유료 주차">유료 주차</option>
-              <option value="주차 협소·대중교통 권장">주차 협소·대중교통</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-env" class="block text-[11px] font-bold text-slate-500 mb-1">실내 / 야외</label>
-            <select id="filter-env" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">실내·야외 전체</option>
-              <option value="실내">실내 (비·추위 OK)</option>
-              <option value="야외">야외</option>
-              <option value="실내+야외">실내+야외 복합</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="filter-reservation" class="block text-[11px] font-bold text-slate-500 mb-1">예약 여부</label>
-            <select id="filter-reservation" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
-              <option value="전체">예약 전체</option>
-              <option value="예약 불필요">예약 불필요 (바로 입장)</option>
-              <option value="예약 권장/일부 현장">예약 권장·현장 병행</option>
-              <option value="사전예약 필수">사전예약 필수</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Budget Slider + Value Grade -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center bg-slate-50 rounded-xl px-3.5 py-2.5 mb-3 border border-slate-100">
-          <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-2">
-            <label for="filter-maxprice" class="text-xs font-bold text-slate-700 shrink-0">💰 최대 예산 필터:</label>
-            <input id="filter-maxprice" type="range" min="0" max="130000" step="5000" value="130000" class="w-full accent-orange-500 cursor-pointer">
-            <span id="maxprice-label" class="text-xs font-extrabold text-orange-600 shrink-0 min-w-[92px] text-right">제한 없음</span>
-          </div>
-          <div class="flex items-center justify-end gap-2">
-            <label for="filter-grade" class="text-xs font-bold text-slate-600 shrink-0">가성비 등급:</label>
-            <select id="filter-grade" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700">
-              <option value="전체">전체 등급</option>
-              <option value="S">초가성비 (S)</option>
-              <option value="A">가성비 우수 (A)</option>
-              <option value="B">스페셜 체험 (B)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Active Filter Chips -->
-        <div id="active-filter-chips" class="flex flex-wrap items-center gap-1.5 mb-2"></div>
-
-        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span id="result-count" class="text-xs font-extrabold text-slate-800">총 97건</span>
-            <button type="button" data-action="reset-filters" class="text-xs font-semibold text-slate-500 hover:text-orange-600 underline">초기화</button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <select id="filter-sort" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700">
-              <option value="value">가성비 추천순</option>
-              <option value="priceAsc">낮은 가격순</option>
-              <option value="priceDesc">높은 가격순</option>
-              <option value="newest">신상·최신순</option>
-            </select>
-            <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-              <button type="button" data-view-mode="cards" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-900 text-white">카드</button>
-              <button type="button" data-view-mode="table" class="px-2.5 py-1.5 text-xs font-semibold bg-white text-slate-600">비교표</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Movie Discount Tip Banner (Visible when movie filter active) -->
-      <div id="movie-discount-banner" class="hidden mb-4 bg-gradient-to-r from-indigo-50 via-sky-50 to-amber-50 border border-indigo-200 rounded-2xl p-4 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="text-xs font-extrabold text-indigo-800 mb-1">🎬 2026년 12월 5살 극장 관람 & 초가성비 할인 꿀팁</div>
-            <p class="text-xs text-slate-700 leading-relaxed">
-              • <strong>일반 2D 관람료:</strong> CGV·롯데시네마·메가박스 평일 14,000원 / 주말 15,000원 · <strong>조조(10시 이전) 10,000~11,000원</strong><br>
-              • <strong>문화가 있는 날(매월 2·4주 수요일 17~21시):</strong> 성인 10,000원·어린이 8,000원 (영진위 6,000원 할인권 보유 시 중복 4,000원대)<br>
-              • <strong>5살 극장 팁:</strong> 첫 극장이라면 50~70분(아기상어·미션산타) 추천 · 90분 이상 영화는 <strong>통로석 + 더빙판 + 2D 일반관</strong> 선택!
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-1.5 shrink-0">
-            <a href="https://cgv.co.kr" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">CGV 예매</a>
-            <a href="https://www.lottecinema.co.kr" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">롯데시네마</a>
-            <a href="https://www.megabox.co.kr" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold hover:bg-indigo-800 transition">메가박스</a>
-          </div>
-        </div>
-      </div>
-
-      <!-- Results Area -->
-      <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      <div id="table-container" class="hidden"></div>
-    </section>
-
-    <!-- TAB 2: ANALYTICS -->
-    <section data-tab-panel="analytics" class="hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-1">가격대별 전국 장소·공연 분포</h3>
-          <p class="text-xs text-slate-500 mb-4">무료 및 1만원 이하 초가성비 코스 비중을 한눈에 확인하세요.</p>
-          <div class="relative h-72">
-            <canvas id="chart-price"></canvas>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="text-sm font-extrabold text-slate-900 mb-1">전국 권역별 등록 현황</h3>
-          <p class="text-xs text-slate-500 mb-4">서울·경기·인천부터 강원·충청·경상·전라·제주까지 전국 8대 권역 분포입니다.</p>
-          <div class="relative h-72">
-            <canvas id="chart-region"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <h3 class="text-base font-extrabold text-slate-900 mb-3">🏆 5살 아이 초가성비 (S등급) TOP 6</h3>
-        <div id="analytics-top-picks" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      </div>
-    </section>
-
-    <!-- TAB 3: WISHLIST -->
-    <section data-tab-panel="wishlist" class="hidden space-y-6">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-base font-extrabold text-slate-900">❤️ 찜한 가볼 만한 곳</h3>
-          <span id="wishlist-fav-count" class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full">0곳</span>
-        </div>
-        <div id="wishlist-fav-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      </div>
-
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-base font-extrabold text-slate-900">✅ 아이와 다녀온 곳 기록</h3>
-          <span id="wishlist-vis-count" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">0곳</span>
-        </div>
-        <div id="wishlist-vis-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: DAILY UPDATE STUDIO -->
-    <section data-tab-panel="update" class="hidden">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <h3 class="text-base font-extrabold text-slate-900 mb-1">➕ 오늘의 새 장소·공연·축제 추가</h3>
-          <p class="text-xs text-slate-500 mb-4">새로 오픈한 곳이나 주말 공연을 등록한 뒤 오른쪽에서 <code class="bg-slate-100 px-1.5 py-0.5 rounded">places.json</code>을 내려받아 GitHub <code class="bg-slate-100 px-1.5 py-0.5 rounded">data/</code> 폴더에 올리면 매일 최신 상태를 유지할 수 있습니다.</p>
-
-          <form id="daily-add-form" class="space-y-3 text-xs sm:text-sm">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">장소 / 공연 / 축제명 *</label>
-                <input name="title" required type="text" placeholder="예: 2026 어린이 인형극 〈아기돼지 삼형제〉" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">카테고리</label>
-                <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                  <option value="나들이·체험관">나들이·체험관</option>
-                  <option value="공연·연극·뮤지컬">공연·연극·뮤지컬</option>
-                  <option value="축제·이벤트">축제·이벤트</option>
-                  <option value="신상 오픈">신상 오픈</option>
-              <option value="영화·애니메이션">영화·애니메이션</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">권역</label>
-                <select name="region" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                  <option value="서울">서울</option>
-                  <option value="경기">경기</option>
-                  <option value="인천">인천</option>
-                  <option value="강원">강원</option>
-                  <option value="충청·세종·대전">충청·세종·대전</option>
-                  <option value="경상·부산·대구">경상·부산·대구</option>
-                  <option value="전라·광주">전라·광주</option>
-                  <option value="제주">제주</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">시/군/구</label>
-                <input name="subRegion" type="text" placeholder="예: 안산시 단원구" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">최소 가격 (숫자, 무료=0)</label>
-                <input name="priceMin" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">가격 상세 표기</label>
-                <input name="priceText" type="text" placeholder="예: 유아 무료 / 성인 4,000원" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">운영시간 또는 행사 기간</label>
-                <input name="periodOrHours" type="text" placeholder="예: 2026.12.01 ~ 12.31 (화~일 10:00~18:00)" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">주차 여부</label>
-                <select name="parkingType" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                  <option value="무료 주차">무료 주차</option>
-                  <option value="유료 주차">유료 주차</option>
-                  <option value="주차 협소·대중교통 권장">주차 협소·대중교통 권장</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">실내 / 야외</label>
-                <select name="environment" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                  <option value="실내">실내</option>
-                  <option value="야외">야외</option>
-                  <option value="실내+야외">실내+야외</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">가성비 등급</label>
-                <select name="valueGrade" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                  <option value="S">초가성비 (S)</option>
-                  <option value="A">가성비 우수 (A)</option>
-                  <option value="B">스페셜 체험 (B)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">권장 연령대 (복수 선택)</label>
-              <div class="flex flex-wrap gap-3 pt-1 text-xs">
-                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="ageGroups" value="영아 (0~2세)"> 영아 (0~2세)</label>
-                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="ageGroups" value="유아 (3~5세)" checked> 유아 (3~5세 · 5살)</label>
-                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="ageGroups" value="어린이 (6~9세)" checked> 어린이 (6~9세)</label>
-                <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="ageGroups" value="초등 이상 (10세+)"> 초등 이상 (10세+)</label>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">상세 주소</label>
-                <input name="address" type="text" placeholder="도로명 주소" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">공식/예매 링크 (URL)</label>
-                <input name="sourceUrl" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">주차 상세 메모</label>
-                <input name="parkingDetail" type="text" placeholder="예: 2시간 무료, 이후 30분당 500원" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">가성비 추천 한줄평</label>
-                <input name="valueReason" type="text" placeholder="예: 5살 무료 입장에 실내 체험 구성이 탄탄함" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-              </div>
-            </div>
-
-            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-orange-500 text-white font-bold hover:bg-orange-600 transition">목록에 즉시 추가하기</button>
-          </form>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900 mb-1">📦 GitHub 동기화 (JSON 관리)</h3>
-            <p class="text-xs text-slate-500 leading-relaxed mb-4">깃허브 저장소의 <code class="bg-slate-100 px-1 py-0.5 rounded">data/places.json</code> 파일만 교체하면 코드를 건드리지 않고 매일 새 장소를 업데이트할 수 있습니다.</p>
-
-            <div class="space-y-2.5">
-              <button id="btn-export-json" type="button" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition flex items-center justify-center gap-2">
-                <i data-lucide="download" class="w-4 h-4"></i>
-                <span>최신 places.json 다운로드</span>
-              </button>
-              <button id="btn-copy-json" type="button" class="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition flex items-center justify-center gap-2">
-                <i data-lucide="copy" class="w-4 h-4"></i>
-                <span>JSON 텍스트 클립보드 복사</span>
-              </button>
-              <label class="w-full px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold hover:bg-sky-100 transition flex items-center justify-center gap-2 cursor-pointer">
-                <i data-lucide="upload" class="w-4 h-4"></i>
-                <span>기존 places.json 파일 불러오기</span>
-                <input id="json-import-file" type="file" accept=".json,application/json" class="hidden">
-              </label>
-            </div>
-          </div>
-
-          <div class="bg-slate-50 rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5 border border-slate-100">
-            <div class="font-bold text-slate-800">GitHub 업데이트 팁</div>
-            <p>1. 이번 업데이트에서는 <strong>index.html</strong>, <strong>assets/app.js</strong>, <strong>data/places.json</strong> 3개만 덮어쓰면 바로 적용됩니다.</p>
-            <p>2. 이후 매일 데이터만 추가할 때는 <strong>data/places.json</strong> 1개만 교체하면 끝!</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Detail Modal -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200" id="detail-modal-body"></div>
   </div>
+  <div class="member-bar" id="memberFilterBar"></div>
+</header>
 
-  <!-- Toast Container -->
-  <div id="toast-container"></div>
+<div class="calendar-wrap">
+  <div class="weekdays">
+    <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+  </div>
+  <div class="days-grid" id="daysGrid"></div>
+</div>
 
-  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400 border-t border-slate-200 mt-6">
-    2026년 11월 기준 공식 기관·공연예술통합전산망(KOPIS)·지자체 안내 자료를 바탕으로 전국 97곳을 정리했습니다. 방문 전 휴관일 및 예매 잔여석을 공식 링크에서 확인해 주세요.
-  </footer>
+<div class="selected-panel">
+  <div class="panel-card">
+    <div class="panel-header">
+      <div class="panel-date" id="selectedDateLabel"></div>
+      <button class="btn-sm btn-primary" id="addEventBtn">+ 일정 추가</button>
+    </div>
+    <div class="event-list" id="eventList"></div>
+  </div>
+</div>
 
-  <script src="./assets/app.js"></script>
+<div class="status-bar" id="statusBar">🔄 서버 연결 중...</div>
+
+<!-- 날짜 확대 보기 모달 -->
+<div class="modal-backdrop" id="zoomModal">
+  <div class="modal zoom-modal">
+    <div class="zoom-header">
+      <div class="zoom-date-nav">
+        <button id="zoomPrevDayBtn">◀</button>
+        <div>
+          <div class="zoom-date-title" id="zoomDateTitle"></div>
+          <div id="zoomHolidayWrap"></div>
+        </div>
+        <button id="zoomNextDayBtn">▶</button>
+      </div>
+      <button class="btn-sm" id="closeZoomModalBtn">✕</button>
+    </div>
+    <div class="event-list" id="zoomEventList"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-save" id="zoomAddEventBtn">+ 이 날짜에 일정 추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- 옵션 모달 -->
+<div class="modal-backdrop" id="optionModal">
+  <div class="modal">
+    <h3>⚙️ 달력 옵션</h3>
+    <div class="option-row">
+      <div>
+        <div style="font-weight:700; font-size:14px;">날짜 클릭 시 확대 보기</div>
+        <div class="option-desc">달력에서 날짜를 누르면 큰 화면으로 일정을 봅니다.</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="optZoomOnClick" />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <button type="button" class="btn btn-cancel" id="closeOptionModalBtn" style="width:100%;">닫기</button>
+  </div>
+</div>
+
+<!-- 일정 추가/수정 모달 -->
+<div class="modal-backdrop" id="eventModal">
+  <div class="modal">
+    <h3 id="eventModalTitle">일정 추가</h3>
+    <input type="hidden" id="editEventId" />
+    <div class="form-group">
+      <label>일정 제목 *</label>
+      <input type="text" id="evTitle" placeholder="예: 병원 진료, 가족 외식" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>날짜 *</label>
+        <input type="date" id="evDate" />
+      </div>
+      <div class="form-group">
+        <label>시간 (선택)</label>
+        <input type="time" id="evTime" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>가족 구성원</label>
+      <select id="evMember"></select>
+    </div>
+    <div class="form-group">
+      <label>메모 (선택)</label>
+      <textarea id="evMemo" rows="2" placeholder="장소나 참고사항"></textarea>
+    </div>
+    <div class="form-group">
+      <label>사진 / 스크린샷 첨부 (자동 압축)</label>
+      <input type="file" id="evImageFile" accept="image/*" />
+      <div class="preview-wrap" id="imgPreviewWrap" style="display:none;">
+        <img id="imgPreview" src="" alt="미리보기" />
+        <button type="button" class="remove-img-btn" id="removeImgBtn">✕</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-danger" id="deleteEventBtn" style="display:none;">삭제</button>
+      <button type="button" class="btn btn-cancel" id="closeEventModalBtn">취소</button>
+      <button type="button" class="btn btn-save" id="saveEventBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 가족 관리 모달 -->
+<div class="modal-backdrop" id="memberModal">
+  <div class="modal">
+    <h3>👨‍👩‍👧 가족 구성원 관리</h3>
+    <div class="member-manage-list" id="memberManageList"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>새 가족 이름</label>
+        <input type="text" id="newMemberName" placeholder="예: 할머니, 아윤" />
+      </div>
+      <div class="form-group">
+        <label>표시 색상</label>
+        <input type="color" id="newMemberColor" value="#8b5cf6" style="height:39px; padding:2px;" />
+      </div>
+    </div>
+    <button type="button" class="btn btn-save" id="addMemberBtn" style="width:100%; margin-bottom:10px;">+ 가족 추가</button>
+    <button type="button" class="btn btn-cancel" id="closeMemberModalBtn" style="width:100%;">닫기</button>
+  </div>
+</div>
+
+<!-- 사진 확대 보기 -->
+<div class="img-viewer" id="imgViewer">
+  <img id="imgViewerSrc" src="" alt="확대 이미지" />
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, setDoc, onSnapshot, query
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBNAtp85XWKMdtbZE0wH2Sgbeg59qy4iMg",
+    authDomain: "family-cal-b7111.firebaseapp.com",
+    projectId: "family-cal-b7111",
+    storageBucket: "family-cal-b7111.firebasestorage.app",
+    messagingSenderId: "294593678282",
+    appId: "1:294593678282:web:92be62847ee40a32439d33",
+    measurementId: "G-BKK91WD77Z"
+  };
+
+  // 대한민국 공휴일 (2026 ~ 2027)
+  const HOLIDAYS = {
+    "2026-01-01": "신정",
+    "2026-02-16": "설날연휴", "2026-02-17": "설날", "2026-02-18": "설날연휴",
+    "2026-03-01": "삼일절", "2026-03-02": "대체공휴일",
+    "2026-05-05": "어린이날",
+    "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일",
+    "2026-06-03": "지방선거", "2026-06-06": "현충일",
+    "2026-08-15": "광복절", "2026-08-17": "대체공휴일",
+    "2026-09-24": "추석연휴", "2026-09-25": "추석", "2026-09-26": "추석연휴",
+    "2026-10-03": "개천절", "2026-10-05": "대체공휴일",
+    "2026-10-09": "한글날", "2026-12-25": "성탄절",
+    "2027-01-01": "신정",
+    "2027-02-06": "설날연휴", "2027-02-07": "설날", "2027-02-08": "설날연휴", "2027-02-09": "대체공휴일",
+    "2027-03-01": "삼일절",
+    "2027-05-05": "어린이날", "2027-05-13": "부처님오신날",
+    "2027-06-06": "현충일",
+    "2027-08-15": "광복절", "2027-08-16": "대체공휴일",
+    "2027-09-14": "추석연휴", "2027-09-15": "추석", "2027-09-16": "추석연휴",
+    "2027-10-03": "개천절", "2027-10-04": "대체공휴일",
+    "2027-10-09": "한글날", "2027-10-11": "대체공휴일",
+    "2027-12-25": "성탄절", "2027-12-27": "대체공휴일"
+  };
+
+  const DEFAULT_MEMBERS = [
+    { name: "가족", color: "#2563eb" },
+    { name: "아빠", color: "#0ea5e9" },
+    { name: "엄마", color: "#ec4899" },
+    { name: "아이", color: "#10b981" }
+  ];
+
+  const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth();
+  let selectedDate = formatDate(today);
+  let activeMemberFilter = "전체";
+  let events = [];
+  let members = [...DEFAULT_MEMBERS];
+  let currentImageBase64 = "";
+
+  // 옵션: 날짜 클릭 시 확대 보기 (기본값 ON)
+  let zoomOnClick = localStorage.getItem("familyCal_zoomOnClick") !== "false";
+  const optZoomCheckbox = document.getElementById("optZoomOnClick");
+  optZoomCheckbox.checked = zoomOnClick;
+  optZoomCheckbox.onchange = () => {
+    zoomOnClick = optZoomCheckbox.checked;
+    localStorage.setItem("familyCal_zoomOnClick", zoomOnClick);
+  };
+
+  const statusBar = document.getElementById("statusBar");
+
+  function formatDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseDateStr(str) {
+    const [y, m, d] = str.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function getMemberColor(name) {
+    const found = members.find(m => m.name === name);
+    return found ? found.color : "#6366f1";
+  }
+
+  // Firestore 실시간 구독: 일정
+  onSnapshot(query(collection(db, "events")), (snapshot) => {
+    events = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    statusBar.textContent = "🟢 실시간 동기화 완료";
+    renderCalendar();
+    renderSelectedEvents();
+    if (document.getElementById("zoomModal").classList.contains("open")) {
+      renderZoomModal();
+    }
+  }, (err) => {
+    console.error(err);
+    statusBar.textContent = "🔴 연결 오류 (firebaseConfig 또는 규칙 확인)";
+  });
+
+  // Firestore 실시간 구독: 가족 구성원
+  onSnapshot(doc(db, "settings", "members"), (docSnap) => {
+    if (docSnap.exists() && Array.isArray(docSnap.data().list) && docSnap.data().list.length > 0) {
+      members = docSnap.data().list;
+    } else {
+      members = [...DEFAULT_MEMBERS];
+    }
+    renderMemberFilter();
+    renderMemberSelect();
+    renderMemberManageList();
+    renderCalendar();
+    renderSelectedEvents();
+    if (document.getElementById("zoomModal").classList.contains("open")) {
+      renderZoomModal();
+    }
+  });
+
+  async function saveMembersToDB(newList) {
+    await setDoc(doc(db, "settings", "members"), { list: newList });
+  }
+
+  function renderMemberFilter() {
+    const bar = document.getElementById("memberFilterBar");
+    bar.innerHTML = "";
+    const allChip = document.createElement("div");
+    allChip.className = `member-chip ${activeMemberFilter === "전체" ? "active" : ""}`;
+    allChip.textContent = "전체";
+    allChip.onclick = () => { activeMemberFilter = "전체"; renderMemberFilter(); renderCalendar(); renderSelectedEvents(); };
+    bar.appendChild(allChip);
+
+    members.forEach(m => {
+      const chip = document.createElement("div");
+      chip.className = `member-chip ${activeMemberFilter === m.name ? "active" : ""}`;
+      chip.innerHTML = `<span class="dot" style="background:${m.color}"></span>${m.name}`;
+      chip.onclick = () => { activeMemberFilter = m.name; renderMemberFilter(); renderCalendar(); renderSelectedEvents(); };
+      bar.appendChild(chip);
+    });
+  }
+
+  function renderMemberSelect() {
+    const sel = document.getElementById("evMember");
+    const prev = sel.value;
+    sel.innerHTML = "";
+    members.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.name;
+      opt.textContent = m.name;
+      sel.appendChild(opt);
+    });
+    if (prev && members.some(m => m.name === prev)) sel.value = prev;
+  }
+
+  function renderMemberManageList() {
+    const list = document.getElementById("memberManageList");
+    list.innerHTML = "";
+    members.forEach((m, idx) => {
+      const row = document.createElement("div");
+      row.className = "member-manage-row";
+      row.innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px; font-weight:700;">
+          <span class="dot" style="background:${m.color}; width:12px; height:12px;"></span>
+          <span>${m.name}</span>
+        </div>
+        <button class="btn-sm" style="color:#dc2626;" data-idx="${idx}">삭제</button>
+      `;
+      row.querySelector("button").onclick = async () => {
+        if (members.length <= 1) return alert("최소 1명은 남아있어야 합니다.");
+        if (!confirm(`'${m.name}' 구성원을 삭제할까요?`)) return;
+        const updated = members.filter((_, i) => i !== idx);
+        await saveMembersToDB(updated);
+      };
+      list.appendChild(row);
+    });
+  }
+
+  function renderCalendar() {
+    document.getElementById("monthTitle").textContent = `${viewYear}년 ${viewMonth + 1}월`;
+    const grid = document.getElementById("daysGrid");
+    grid.innerHTML = "";
+
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const lastDate = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const prevLastDate = new Date(viewYear, viewMonth, 0).getDate();
+    const todayStr = formatDate(today);
+
+    const totalCells = Math.ceil((firstDay + lastDate) / 7) * 7;
+
+    for (let i = 0; i < totalCells; i++) {
+      let dObj;
+      let isOther = false;
+      if (i < firstDay) {
+        dObj = new Date(viewYear, viewMonth - 1, prevLastDate - firstDay + 1 + i);
+        isOther = true;
+      } else if (i >= firstDay + lastDate) {
+        dObj = new Date(viewYear, viewMonth + 1, i - (firstDay + lastDate) + 1);
+        isOther = true;
+      } else {
+        dObj = new Date(viewYear, viewMonth, i - firstDay + 1);
+      }
+
+      const dStr = formatDate(dObj);
+      const dow = dObj.getDay();
+      const holiday = HOLIDAYS[dStr];
+
+      const cell = document.createElement("div");
+      cell.className = "day-cell";
+      if (isOther) cell.classList.add("other-month");
+      if (dStr === todayStr) cell.classList.add("today");
+      if (dStr === selectedDate) cell.classList.add("selected");
+
+      const numClass = holiday ? "holiday" : (dow === 0 ? "sun" : (dow === 6 ? "sat" : ""));
+      cell.innerHTML = `
+        <div class="day-header">
+          <span class="day-num ${numClass}">${dObj.getDate()}</span>
+          ${holiday ? `<span class="holiday-name">${holiday}</span>` : ""}
+        </div>
+      `;
+
+      const dayEvents = events
+        .filter(e => e.date === dStr && (activeMemberFilter === "전체" || e.member === activeMemberFilter))
+        .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+      dayEvents.slice(0, 3).forEach(ev => {
+        const pill = document.createElement("div");
+        pill.className = "event-pill";
+        pill.style.background = getMemberColor(ev.member);
+        pill.textContent = (ev.image ? "📷" : "") + ev.title;
+        cell.appendChild(pill);
+      });
+      if (dayEvents.length > 3) {
+        const more = document.createElement("div");
+        more.style.fontSize = "9px";
+        more.style.color = "#6b7280";
+        more.textContent = `+${dayEvents.length - 3}개 더`;
+        cell.appendChild(more);
+      }
+
+      cell.onclick = () => {
+        selectedDate = dStr;
+        if (isOther) {
+          viewYear = dObj.getFullYear();
+          viewMonth = dObj.getMonth();
+        }
+        renderCalendar();
+        renderSelectedEvents();
+        if (zoomOnClick) openZoomModal();
+      };
+      grid.appendChild(cell);
+    }
+  }
+
+  function createEventCard(ev, isZoom = false) {
+    const item = document.createElement("div");
+    item.className = isZoom ? "zoom-event-item" : "event-item";
+    item.innerHTML = `
+      <div class="event-item-top">
+        <div class="event-title-wrap">
+          <span class="event-badge" style="background:${getMemberColor(ev.member)}">${ev.member || "가족"}</span>
+          <span>${ev.title}</span>
+        </div>
+        <span style="font-size:12px; color:#2563eb; font-weight:600;">수정 ✎</span>
+      </div>
+      ${ev.time || ev.memo ? `<div class="event-meta">${ev.time ? "⏰ " + ev.time + "  " : ""}${ev.memo || ""}</div>` : ""}
+    `;
+    if (ev.image) {
+      const img = document.createElement("img");
+      img.className = "event-thumb";
+      img.src = ev.image;
+      img.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById("imgViewerSrc").src = ev.image;
+        document.getElementById("imgViewer").classList.add("open");
+      };
+      item.appendChild(img);
+    }
+    item.onclick = () => openEventModal(ev);
+    return item;
+  }
+
+  function renderSelectedEvents() {
+    const holiday = HOLIDAYS[selectedDate];
+    document.getElementById("selectedDateLabel").textContent =
+      selectedDate + (holiday ? ` (${holiday})` : "");
+
+    const list = document.getElementById("eventList");
+    list.innerHTML = "";
+
+    const dayEvents = events
+      .filter(e => e.date === selectedDate && (activeMemberFilter === "전체" || e.member === activeMemberFilter))
+      .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+    if (dayEvents.length === 0) {
+      list.innerHTML = `<div class="empty-msg">등록된 일정이 없습니다. 위 '+ 일정 추가'를 눌러보세요.</div>`;
+      return;
+    }
+    dayEvents.forEach(ev => list.appendChild(createEventCard(ev, false)));
+  }
+
+  // 날짜 확대 모달
+  function openZoomModal() {
+    renderZoomModal();
+    document.getElementById("zoomModal").classList.add("open");
+  }
+
+  function renderZoomModal() {
+    const dObj = parseDateStr(selectedDate);
+    const dow = DAY_NAMES[dObj.getDay()];
+    const holiday = HOLIDAYS[selectedDate];
+    document.getElementById("zoomDateTitle").textContent =
+      `${dObj.getMonth() + 1}월 ${dObj.getDate()}일 (${dow})`;
+    document.getElementById("zoomHolidayWrap").innerHTML =
+      holiday ? `<span class="zoom-holiday-badge">${holiday}</span>` : "";
+
+    const list = document.getElementById("zoomEventList");
+    list.innerHTML = "";
+
+    const dayEvents = events
+      .filter(e => e.date === selectedDate && (activeMemberFilter === "전체" || e.member === activeMemberFilter))
+      .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+
+    if (dayEvents.length === 0) {
+      list.innerHTML = `<div class="empty-msg" style="padding:28px 0;">이 날짜에 등록된 일정이 없습니다.</div>`;
+      return;
+    }
+    dayEvents.forEach(ev => list.appendChild(createEventCard(ev, true)));
+  }
+
+  function shiftSelectedDate(delta) {
+    const dObj = parseDateStr(selectedDate);
+    dObj.setDate(dObj.getDate() + delta);
+    selectedDate = formatDate(dObj);
+    viewYear = dObj.getFullYear();
+    viewMonth = dObj.getMonth();
+    renderCalendar();
+    renderSelectedEvents();
+    renderZoomModal();
+  }
+
+  // 이미지 자동 압축
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const MAX = 900;
+          let w = img.width, h = img.height;
+          if (w > MAX || h > MAX) {
+            if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+            else { w = Math.round(w * MAX / h); h = MAX; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.7));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function openEventModal(ev = null) {
+    document.getElementById("eventModalTitle").textContent = ev ? "일정 수정" : "일정 추가";
+    document.getElementById("editEventId").value = ev ? ev.id : "";
+    document.getElementById("evTitle").value = ev ? ev.title : "";
+    document.getElementById("evDate").value = ev ? ev.date : selectedDate;
+    document.getElementById("evTime").value = ev ? (ev.time || "") : "";
+    document.getElementById("evMemo").value = ev ? (ev.memo || "") : "";
+    document.getElementById("evImageFile").value = "";
+    renderMemberSelect();
+    if (ev && ev.member) document.getElementById("evMember").value = ev.member;
+
+    currentImageBase64 = ev && ev.image ? ev.image : "";
+    updateImgPreview();
+
+    document.getElementById("deleteEventBtn").style.display = ev ? "inline-block" : "none";
+    document.getElementById("eventModal").classList.add("open");
+  }
+
+  function updateImgPreview() {
+    const wrap = document.getElementById("imgPreviewWrap");
+    if (currentImageBase64) {
+      document.getElementById("imgPreview").src = currentImageBase64;
+      wrap.style.display = "inline-block";
+    } else {
+      wrap.style.display = "none";
+    }
+  }
+
+  // 이벤트 리스너
+  document.getElementById("prevMonthBtn").onclick = () => {
+    viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar();
+  };
+  document.getElementById("nextMonthBtn").onclick = () => {
+    viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar();
+  };
+  document.getElementById("todayBtn").onclick = () => {
+    viewYear = today.getFullYear(); viewMonth = today.getMonth(); selectedDate = formatDate(today);
+    renderCalendar(); renderSelectedEvents();
+  };
+
+  document.getElementById("addEventBtn").onclick = () => openEventModal(null);
+  document.getElementById("zoomAddEventBtn").onclick = () => openEventModal(null);
+  document.getElementById("closeEventModalBtn").onclick = () => document.getElementById("eventModal").classList.remove("open");
+
+  document.getElementById("zoomPrevDayBtn").onclick = () => shiftSelectedDate(-1);
+  document.getElementById("zoomNextDayBtn").onclick = () => shiftSelectedDate(1);
+  document.getElementById("closeZoomModalBtn").onclick = () => document.getElementById("zoomModal").classList.remove("open");
+  document.getElementById("zoomModal").onclick = (e) => {
+    if (e.target.id === "zoomModal") document.getElementById("zoomModal").classList.remove("open");
+  };
+
+  document.getElementById("openOptionBtn").onclick = () => document.getElementById("optionModal").classList.add("open");
+  document.getElementById("closeOptionModalBtn").onclick = () => document.getElementById("optionModal").classList.remove("open");
+  document.getElementById("optionModal").onclick = (e) => {
+    if (e.target.id === "optionModal") document.getElementById("optionModal").classList.remove("open");
+  };
+
+  document.getElementById("evImageFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      currentImageBase64 = await compressImage(file);
+      updateImgPreview();
+    } catch {
+      alert("이미지를 불러오지 못했습니다.");
+    }
+  };
+  document.getElementById("removeImgBtn").onclick = () => {
+    currentImageBase64 = "";
+    document.getElementById("evImageFile").value = "";
+    updateImgPreview();
+  };
+
+  document.getElementById("saveEventBtn").onclick = async () => {
+    const id = document.getElementById("editEventId").value;
+    const title = document.getElementById("evTitle").value.trim();
+    const date = document.getElementById("evDate").value;
+    const time = document.getElementById("evTime").value;
+    const member = document.getElementById("evMember").value;
+    const memo = document.getElementById("evMemo").value.trim();
+
+    if (!title || !date) return alert("제목과 날짜를 입력해 주세요.");
+
+    const payload = { title, date, time, member, memo, image: currentImageBase64 || "" };
+    try {
+      if (id) {
+        await updateDoc(doc(db, "events", id), payload);
+      } else {
+        await addDoc(collection(db, "events"), payload);
+      }
+      selectedDate = date;
+      document.getElementById("eventModal").classList.remove("open");
+    } catch (err) {
+      console.error(err);
+      alert("저장에 실패했습니다. 사진 용량이 너무 크거나 연결 오류입니다.");
+    }
+  };
+
+  document.getElementById("deleteEventBtn").onclick = async () => {
+    const id = document.getElementById("editEventId").value;
+    if (!id || !confirm("이 일정을 삭제할까요?")) return;
+    await deleteDoc(doc(db, "events", id));
+    document.getElementById("eventModal").classList.remove("open");
+  };
+
+  document.getElementById("manageMembersBtn").onclick = () => {
+    renderMemberManageList();
+    document.getElementById("memberModal").classList.add("open");
+  };
+  document.getElementById("closeMemberModalBtn").onclick = () => {
+    document.getElementById("memberModal").classList.remove("open");
+  };
+  document.getElementById("addMemberBtn").onclick = async () => {
+    const name = document.getElementById("newMemberName").value.trim();
+    const color = document.getElementById("newMemberColor").value;
+    if (!name) return alert("가족 이름을 입력해 주세요.");
+    if (members.some(m => m.name === name)) return alert("이미 있는 이름입니다.");
+    await saveMembersToDB([...members, { name, color }]);
+    document.getElementById("newMemberName").value = "";
+  };
+
+  document.getElementById("imgViewer").onclick = () => {
+    document.getElementById("imgViewer").classList.remove("open");
+  };
+
+  renderMemberFilter();
+  renderCalendar();
+  renderSelectedEvents();
+</script>
 </body>
 </html>
